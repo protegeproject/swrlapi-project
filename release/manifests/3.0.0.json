@@ -1,0 +1,14 @@
+{
+  "schema_version": 2,
+  "version": "3.0.0",
+  "repositories": {
+    "swrlapi-parent": "150f9f62c7f21b64c189859dda38709c4d5d2960",
+    "swrlapi": "6d3f99c050aa53cd220d1d6a7c596929da716e4b",
+    "swrlapi-drools-engine": "34d73cfcd46b369b057189fa8a02a4d0f0542bfb",
+    "swrltab-plugin": "28579988bc7dec548daa79ca768baf85e99520d5",
+    "swrltab": "aba916058c5aef3e0c168ff5c94ad279c1abcc65",
+    "swrlapi-example": "4dc71fc88f717c511685b09923e10d943a2bb046",
+    "swrlapi-integration-tests": "3dbe6c737490a396c8aab929817b0802f310d5fe"
+  },
+  "target": "protege-6"
+}

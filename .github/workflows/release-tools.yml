@@ -1,0 +1,40 @@
+name: Release automation tests
+
+on:
+  pull_request:
+    branches: [protege-6, development]
+    paths: ['release/**', '.github/workflows/**', 'ops/experiments/**']
+  push:
+    branches: [protege-6, development]
+    paths: ['release/**', '.github/workflows/**', 'ops/experiments/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: swrlapi-project
+          persist-credentials: false
+      - name: Check out the real POM and metadata test fixtures
+        shell: bash
+        run: |
+          for repo in swrlapi-parent swrlapi swrlapi-drools-engine swrltab-plugin swrltab swrlapi-example swrlapi-integration-tests; do
+            git clone --depth 1 --branch protege-6 "https://github.com/protegeproject/${repo}.git" "$repo"
+          done
+      - name: Test preparation, recovery, bundle verification and update channels
+        run: python3 -m unittest discover -s swrlapi-project/release -p 'test_*.py'
+      - name: Validate GitHub Actions syntax
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        working-directory: swrlapi-project
+        run: |
+          gh release download v1.7.12 --repo rhysd/actionlint --pattern actionlint_1.7.12_linux_amd64.tar.gz --dir "$RUNNER_TEMP/actionlint"
+          tar -xzf "$RUNNER_TEMP/actionlint/actionlint_1.7.12_linux_amd64.tar.gz" -C "$RUNNER_TEMP/actionlint" actionlint
+          "$RUNNER_TEMP/actionlint/actionlint" -shellcheck= .github/workflows/release.yml .github/workflows/publish-release.yml .github/workflows/release-tools.yml

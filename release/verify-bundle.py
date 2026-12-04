@@ -7,11 +7,14 @@ import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
 import zipfile
+from targets import configuration
 
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('bundle',type=Path)
 parser.add_argument('version')
+parser.add_argument('--target', required=True, choices=['protege-5', 'protege-6'])
 a=parser.parse_args()
+config=configuration(a.target, a.version)
 expected={'swrlapi-parent','swrlapi','swrlapi-drools-engine','swrltab-plugin','swrltab'}
 ns={'m':'http://maven.apache.org/POM/4.0.0'}
 with zipfile.ZipFile(a.bundle) as z, tempfile.TemporaryDirectory(prefix='swrl-release-verify-') as temp:
@@ -36,7 +39,7 @@ with zipfile.ZipFile(a.bundle) as z, tempfile.TemporaryDirectory(prefix='swrl-re
             for suffix in ['.jar','-sources.jar','-javadoc.jar']:
                 assert prefix+suffix in names, f'Missing {prefix+suffix}'
         if artifact=='swrltab':
-            assert prefix+'-application.zip' in names, 'Missing standalone application distribution'
+            assert prefix+config['standalone_suffix'] in names, 'Missing standalone application distribution'
     payloads=[n for n in names if n.endswith(('.pom','.jar','.zip'))]
     for i,name in enumerate(sorted(payloads)):
         assert name+'.asc' in names, f'Missing signature for {name}'

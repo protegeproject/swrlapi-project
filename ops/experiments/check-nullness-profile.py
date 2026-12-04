@@ -2,22 +2,30 @@
 """Verify strict nullness enforcement and the narrow JDK dependency models."""
 
 import os
+import argparse
 from pathlib import Path
 import re
 import subprocess
 import tempfile
 from xml.sax.saxutils import escape
+import xml.etree.ElementTree as ET
 
 
 def main():
-    parent = Path(__file__).resolve().parents[3] / "swrlapi-parent" / "pom.xml"
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--parent', type=Path,
+                        default=Path(__file__).resolve().parents[3] / "swrlapi-parent" / "pom.xml")
+    parent = parser.parse_args().parent.resolve()
+    parent_version = ET.parse(parent).getroot().findtext('{http://maven.apache.org/POM/4.0.0}version')
+    if not parent_version:
+        raise ValueError('SWRLAPI parent POM must declare its version')
     with tempfile.TemporaryDirectory(prefix="swrlapi-nullness-probe-") as directory:
         root = Path(directory).resolve()
         (root / "pom.xml").write_text(f"""<project xmlns="http://maven.apache.org/POM/4.0.0">
   <modelVersion>4.0.0</modelVersion>
   <parent>
     <groupId>edu.stanford.swrl</groupId><artifactId>swrlapi-parent</artifactId>
-    <version>2.1.5-SNAPSHOT</version><relativePath>{escape(os.path.relpath(parent, root))}</relativePath>
+    <version>{escape(parent_version)}</version><relativePath>{escape(os.path.relpath(parent, root))}</relativePath>
   </parent>
   <artifactId>nullness-profile-probe</artifactId>
   <dependencies><dependency>
