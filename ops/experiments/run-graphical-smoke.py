@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+import zipfile
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('distribution', type=Path)
@@ -21,6 +22,16 @@ root = Path(tempfile.mkdtemp(prefix='swrlapi-graphical-'))
 app = root / 'application'
 shutil.copytree(args.distribution, app)
 (app / 'plugins').mkdir(exist_ok=True)
+# Replace the bundled copy inside this disposable host. Otherwise a legacy host
+# can open the old SWRLTab while the new artifact is merely installed beside it.
+for existing in (app / 'plugins').glob('*.jar'):
+    with zipfile.ZipFile(existing) as jar:
+        text = jar.read('META-INF/MANIFEST.MF').decode().replace('\r\n ', '').replace('\n ', '')
+    headers = dict(line.split(': ', 1) for line in text.splitlines() if ': ' in line)
+    if headers.get('Bundle-SymbolicName', '').split(';')[0] == 'swrltab-plugin':
+        print('Replacing bundled plugin:', existing.name, flush=True)
+        existing.unlink()
+
 for path in (args.plugin, args.fixture):
     shutil.copy2(path, app / 'plugins' / path.name)
     print(path.name, hashlib.sha256(path.read_bytes()).hexdigest(), flush=True)

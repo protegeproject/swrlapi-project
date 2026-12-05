@@ -2,11 +2,17 @@
 """Package only the tested contributor classes, without another copy of SWRLAPI."""
 from pathlib import Path
 import sys
+import xml.etree.ElementTree as ET
 import zipfile
 
 plugin = Path(sys.argv[1])
 output = Path(sys.argv[2])
 graphical = '--graphical' in sys.argv[3:]
+ns = {'m': 'http://maven.apache.org/POM/4.0.0'}
+pom = ET.parse(plugin / 'pom.xml')
+version = pom.findtext('m:version', namespaces=ns) or pom.findtext('m:parent/m:version', namespaces=ns)
+major = int(version.split('.')[0])
+api_range = f'[{major}.0,{major + 1})'
 manifest = (
     'Manifest-Version: 1.0\n'
     'Bundle-ManifestVersion: 2\n'
@@ -18,6 +24,7 @@ manifest = (
     ' org.swrlapi.builtins.arguments;version="[2.1,3)",\n'
     ' org.swrlapi.exceptions;version="[2.1,3)"\n\n'
 )
+manifest = manifest.replace('[2.1,3)', api_range)
 if graphical:
     manifest = manifest.rstrip() + ',\n' + (
         ' org.osgi.framework,javax.swing,javax.swing.event,javax.swing.table,\n'

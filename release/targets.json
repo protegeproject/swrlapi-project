@@ -1,0 +1,33 @@
+{
+  "protege-5": {
+    "name": "Prot\u00e9g\u00e9 5",
+    "branch": "development",
+    "release_major": 2,
+    "host_version": "5.6.9",
+    "owlapi_version": "4.5.29",
+    "host_import_range": "[5.6.4,6.0.0)",
+    "profiles": "full,protege-5-examples",
+    "strict_checks": false,
+    "auxiliary_repositories": [
+      "swrlapi-example",
+      "swrlapi-integration-tests",
+      "swrlapi-builtin-library-example"
+    ],
+    "standalone_suffix": "-jar-with-dependencies.jar"
+  },
+  "protege-6": {
+    "name": "Prot\u00e9g\u00e9 6",
+    "branch": "protege-6",
+    "release_major": 3,
+    "host_version": "6.0.0-alpha-1",
+    "owlapi_version": "5.5.1",
+    "host_import_range": "[6.0.0,7.0.0)",
+    "profiles": "full,nullness,static-analysis",
+    "strict_checks": true,
+    "auxiliary_repositories": [
+      "swrlapi-example",
+      "swrlapi-integration-tests"
+    ],
+    "standalone_suffix": "-application.zip"
+  }
+}

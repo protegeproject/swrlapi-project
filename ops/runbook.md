@@ -8,6 +8,105 @@ workflows on unmodified Protégé 6 alpha-1. No host source or dependency upgrad
 required for those workflows. The internal OWLAPI streams migration preserves the
 public SWRLAPI API. These are development builds; public release is separate.
 
+## Non-publishing release verification (2026-12-04)
+
+The current release tools were exercised through the manual `workflow_dispatch`
+path in `/tmp/swrl-nonpublishing-20261204-3nuoy163`, using the exact upstream SHAs
+in `release/manifests/3.0.0.json`. The coordinator working tree was copied into
+an isolated fixture repository; its only commits were local fixture commits.
+The original working-tree contents were verified unchanged when the run finished.
+
+- Release-tool tests: **57 passed**; actionlint passed for all three new workflows.
+- Full Protégé 6 `nullness,static-analysis` build: **1,399 tests**, with **zero
+  failures, errors or skips**, confirmed from retained XML reports. Breakdown:
+  API 242, engine 181, plugin 23, standalone 1, integration 952. Full build 9m11s.
+- Checker controls: guarded probe 0 findings; unsafe probe 1 expected finding.
+- A fresh, unprotected test signing key was created in an isolated GnuPG home
+  with a one-day expiry. No production signing key or Central credentials were
+  supplied. Maven settings used the same `OSSRH_USERNAME` / `OSSRH_TOKEN`
+  environment references as `setup-java`, with those variables unset.
+- The first local packaging attempt used Maven offline mode. Maven skips the
+  entire Central publish goal offline, so it produced signatures but no Central
+  bundle. Verification correctly failed on the missing bundle. Repeating only
+  packaging in normal Maven mode with `skipUpload=true` produced the bundle;
+  its log explicitly confirms that upload was skipped. The GitHub workflow
+  already uses this supported mode; no workflow change was needed.
+- The resulting bundle contains **five artifacts and 18 signed payloads**.
+  Every signature and MD5/SHA-1/SHA-256/SHA-512 checksum passed verification.
+- Packaged and graphical checks passed against the unchanged alpha-1 host,
+  including query edits (5 → 7 → 9), rule import/run/export, contributed
+  libraries, and tab/ontology lifecycle handling. The tested plugin SHA-256 is
+  `185dbcf500e2ea224c1016f479497e5ded36dd07394b079c47fdf49790cc252a`;
+  its bytes match the plugin JAR inside the signed Central bundle.
+- Sealing passed with `publishable: false` and `coordinator_tag: null`. All
+  candidate file hashes and the runtime proof passed. All five Git bundles were
+  restored into empty repositories at the recorded release commits.
+- Both candidate validation and the publication entry point rejected the manual
+  verification candidate. The publication-entry test made one simulated read-only
+  workflow lookup and executed **zero publication subprocesses**. Source fetches
+  used local repositories, Git pushes were guarded against, and the GitHub CLI
+  was disabled for child processes. No remote tags, releases, uploads or Central
+  deployments were created. The original source checkout was not committed or
+  pushed.
+
+Build, signature, graphical and sealing logs are in that workspace. The fixture
+runners are `/tmp/check_swrl_nonpublishing.py` and
+`/tmp/continue_swrl_nonpublishing.py`; the continuation resumes after the offline
+packaging experiment without repeating the successful full test suite.
+This is a local execution of the workflow commands, not a hosted Actions run.
+A hosted manual verification still requires committing/pushing the workflow
+changes and checking GitHub runner/environment configuration. Organization
+secret access and live publication have not been tested. The Protégé 5 backport
+is explicitly deferred; its existing graphical publication blocker remains.
+
+## Dual-target release validation (2026-12-01)
+
+The coordinator now requires a schema-2 manifest with an explicit `protege-5` or
+`protege-6` target. Protégé 5 uses the 2.x line and `development` sources; Protégé 6
+uses the 3.x line and `protege-6` sources. The targets preserve their different
+auxiliary modules, Maven profiles, host imports, update feeds and standalone
+formats. The version split prevents incompatible binaries sharing Maven coordinates.
+No core Protégé source changes, remote commits, tags or publications were made.
+
+Local evidence:
+
+- Release-helper suite: **57 tests passed**; actionlint and whitespace checks passed.
+  Includes both target/version boundaries, source dependency overrides, required
+  auxiliary coverage, mandatory bounded host imports, target-specific standalone
+  signatures/checksums, and reuse of runtime proof with different bytes or targets.
+- Protégé 5 candidate: `/tmp/swrl-dual-protege-5`, version 2.1.5.
+  Full reactor includes the built-in library example: **773 tests**, zero failures,
+  errors or skips (162 API, 4 engine, 607 integration).
+- Protégé 6 candidate: `/tmp/swrl-dual-v2-protege-6`, version 3.0.0.
+  Full `nullness,static-analysis` verification: **1,399 tests**, zero failures,
+  errors or skips. Checker controls: guarded probe 0 findings; unsafe probe 1.
+- Both signed Central bundles: **five artifacts, 18 signed payloads**, all four
+  checksums and signatures verified with a disposable test key; `skipUpload=true`.
+  Protégé 5 retains the executable `-jar-with-dependencies.jar`, Protégé 6 the
+  `-application.zip`. Test reports were retained before signed clean builds.
+- Both packaged plugins resolve and start in their respective published hosts
+  (5.6.9 and 6.0.0-alpha-1), load both tabs, calculate SQWRL 2+3=5 and infer
+  Adult(alice). The legacy engine test reloads persisted rules in a fresh engine.
+- Protégé 6 graphical verification passes query runs/edits (5, 7, 9), SWRL
+  import/run/export, contributed built-ins and tab/ontology lifecycle checks.
+  Its sealed candidate passes identity, file-hash and exact-plugin runtime-proof
+  checks. Local fixture release commits differ from upstream only in version and
+  release metadata; the checked-in source manifest remains pinned to upstream SHAs.
+- Protégé 5 graphical verification **fails** after editing/rerunning a query:
+  the result tab displays the previous value (5 rather than 7). Confirmed with
+  the host’s old bundled SWRLTab removed, so this is not a duplicate-plugin test.
+  The old result-view reuse code is present in `development`; the corresponding
+  Protégé 6 code replaces the stale result view. **Protégé 5 publication remains
+  blocked by this real GUI check, pending a decision about backporting the fix.**
+
+The workflow now tests the exact plugin JAR in the signed bundle and records its
+SHA-256 in `runtime-verification.json`. Sealing/publication require that proof,
+matching target/version, and successful packaged and graphical checks. The GUI
+runner only replaces bundled SWRLTab in a disposable host copy; it never alters
+an installed application or user preferences. GitHub-hosted execution and live
+publication remain untested; repository environments and credentials still need
+configuration as documented in `release/workflow.md`.
+
 ## Checkout layout and versions
 
 Keep the repositories beside one another under the workspace root:
@@ -1043,6 +1142,42 @@ java -cp swrltab/target/swrltab-2.1.5-SNAPSHOT-application/swrltab-2.1.5-SNAPSHO
 ```
 
 ### Release metadata
+
+Tag-triggered GitHub Actions publication is described in
+[the release procedure](../release/README.md).
+The coordinator tag identifies a committed manifest pinning all seven sibling
+repositories. The manifest command reads the `protege-6` commits from GitHub;
+only the umbrella repository needs a local checkout for release preparation.
+Preparation builds those revisions and retains a signed five-artifact
+candidate; the dependent publication job uses those exact files. Manual verification
+uses a disposable key and cannot publish. The Central upload receipt is retained in
+the draft plugin release for recovery. Configure the documented environments before
+using the workflows. Branch promotion, development-version advancement, and Protégé
+registry/distribution changes remain separate from publishing the immutable tags.
+
+Local verification on **2026-12-01** used a disposable annotated coordinator tag
+and the revisions in [the 2.1.5 source manifest](../release/manifests/2.1.5.json).
+The JDK 17 full strict build passed **1,399 tests**, with no failures, errors or
+skips. Packaged-plugin and graphical checks passed against the unchanged alpha-1
+host. The coordinated bundle contained exactly five artifacts and eighteen signed
+files; all signatures and checksums passed, and all five source Git bundles were
+restored into empty repositories at the expected release commits. The release-tool
+suite passed **48 tests**, including GitHub manifest generation without sibling
+checkouts, branch movement, failed preparation, candidate
+identity, interrupted uploads, and preservation of reports across the signed clean
+build. Workflow syntax validation passed. The checker probe was also verified
+against the release-version parent rather than a cached snapshot parent. The
+verification-only key path generated and verified a signature in an isolated
+keyring. These were local checks; no remote tags, releases or Central uploads were
+created. Hosted execution and live publication require workflow installation and
+the environment configuration documented in the release procedure.
+The GitHub-based manifest command was also run against all seven live
+repositories and recorded the same source revisions as the tested 2.1.5 manifest.
+Repeatable `--ref REPOSITORY=REF` overrides were tested with selected commit
+prefixes against GitHub; the saved manifest contains full resolved commit SHAs.
+Optional `--local-workspace` generation was checked against the local sibling
+repositories and GitHub. Tests cover detached checkouts, local reference overrides,
+dirty or missing repositories, and commits unavailable on GitHub.
 
 The existing Protégé 5 update feed remains on its released 2.1.4 version. The
 Protégé 6 `update.properties.template` is deliberately unpublished; it uses a
