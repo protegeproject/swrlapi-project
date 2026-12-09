@@ -17,6 +17,8 @@ parser.add_argument('fixture', type=Path)
 parser.add_argument('ontology', type=Path)
 parser.add_argument('--java-home', type=Path, required=True)
 parser.add_argument('--keep-open', action='store_true')
+parser.add_argument('--evidence-dir', type=Path,
+                    help='Retain launcher output and the graphical result for CI artifacts')
 args = parser.parse_args()
 root = Path(tempfile.mkdtemp(prefix='swrlapi-graphical-'))
 app = root / 'application'
@@ -58,13 +60,28 @@ with (root / 'launch.log').open('w') as log:
                 break
             time.sleep(0.5)
         if not passed:
+            if process.poll() is not None:
+                raise SystemExit(f'Protégé exited before graphical verification completed '
+                                 f'(exit {process.returncode}); see {root}')
             raise SystemExit('No graphical PASS within 120 seconds; see ' + str(root))
     finally:
-        if not (passed and args.keep_open):
-            try:
-                os.killpg(process.pid, 15)
-            except ProcessLookupError:
-                pass
-            process.wait(timeout=15)
-        else:
-            print('Test process group:', process.pid, flush=True)
+        try:
+            if not (passed and args.keep_open):
+                try:
+                    os.killpg(process.pid, 15)
+                except ProcessLookupError:
+                    pass
+                process.wait(timeout=15)
+            else:
+                print('Test process group:', process.pid, flush=True)
+        finally:
+            log.flush()
+            if args.evidence_dir is not None:
+                args.evidence_dir.mkdir(parents=True, exist_ok=True)
+                for name in ('launch.log', 'result.txt'):
+                    if (root / name).exists():
+                        shutil.copy2(root / name, args.evidence_dir / name)
+            if not passed:
+                print('Protégé launcher output (last 120 lines):', flush=True)
+                print('\n'.join((root / 'launch.log').read_text(errors='replace').splitlines()[-120:]),
+                      flush=True)
