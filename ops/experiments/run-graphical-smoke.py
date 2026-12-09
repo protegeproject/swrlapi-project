@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import zipfile
@@ -24,7 +25,7 @@ def capture_diagnostics(java_home, process, root):
         with (root / 'thread-dump.txt').open('w') as output:
             for line in processes:
                 pid, group, command = line.split(None, 2)
-                if int(group) == process.pid and command.endswith('/java'):
+                if int(group) == process.pid and Path(command).name == 'java':
                     subprocess.run([str(java_home / 'bin/jcmd'), pid, 'Thread.print'],
                                    stdout=output, stderr=subprocess.STDOUT, timeout=15, check=False)
     except (OSError, ValueError, subprocess.SubprocessError) as failure:
@@ -60,10 +61,26 @@ for path in (args.plugin, args.fixture):
     print(path.name, hashlib.sha256(path.read_bytes()).hexdigest(), flush=True)
 shutil.copy2(args.ontology, root / 'smoke.owl')
 result = root / 'result.txt'
+profile_options = []
+if sys.platform.startswith('linux'):
+    # The Linux CI host must not interrupt the probe with startup update dialogs.
+    # FileSystemPreferences uses platform-native methods unavailable on macOS.
+    preferences = root / 'preferences'
+    system_preferences = root / 'system-preferences'
+    preferences.mkdir()
+    (system_preferences / '.systemPrefs').mkdir(parents=True)
+    profile_options = [
+        '-Djava.util.prefs.PreferencesFactory=java.util.prefs.FileSystemPreferencesFactory',
+        f'-Djava.util.prefs.userRoot={preferences}',
+        f'-Djava.util.prefs.systemRoot={system_preferences}',
+    ]
+    subprocess.run([str(args.java_home / 'bin/java'), *profile_options,
+                    str(Path(__file__).with_name('PrepareGraphicalProfile.java'))], check=True)
 (app / 'conf/jvm.conf').write_text(
     f'max_heap_size=2G\njava_home={args.java_home}\n'
     f'append=-Duser.home={root / "user"} -Dswrlapi.guiSmoke={result} '
-    f'-Dswrlapi.guiSmoke.closeEditor={str(not args.keep_open).lower()}\n')
+    f'-Dswrlapi.guiSmoke.closeEditor={str(not args.keep_open).lower()} '
+    + ' '.join(profile_options) + '\n')
 print('Evidence directory:', root, flush=True)
 with (root / 'launch.log').open('w') as log:
     process = subprocess.Popen(['./run.sh', str(root / 'smoke.owl')], cwd=app,

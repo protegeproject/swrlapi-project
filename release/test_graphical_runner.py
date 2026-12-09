@@ -13,7 +13,7 @@ SCRIPT = Path(__file__).resolve().parents[1] / 'ops/experiments/run-graphical-sm
 
 
 class GraphicalRunnerTest(unittest.TestCase):
-    def run_fixture(self, result=None, exit_code=None):
+    def run_fixture(self, result=None, exit_code=None, platform='linux'):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             host = root / 'host'
@@ -38,6 +38,7 @@ class GraphicalRunnerTest(unittest.TestCase):
             argv = [str(SCRIPT), str(host), str(plugin), str(fixture), str(ontology),
                     '--java-home', str(root / 'jdk'), '--evidence-dir', str(evidence)]
             with patch.object(sys, 'argv', argv), patch('subprocess.Popen', side_effect=launch), \
+                    patch('subprocess.run') as setup, patch('sys.platform', platform), \
                     patch('os.killpg'), patch('time.sleep'), \
                     patch('time.monotonic', side_effect=[0, 0, 121]), \
                     contextlib.redirect_stdout(output):
@@ -45,6 +46,14 @@ class GraphicalRunnerTest(unittest.TestCase):
                     runpy.run_path(str(SCRIPT), run_name='__main__')
                 except SystemExit as failure:
                     error = str(failure)
+            if platform == 'linux':
+                setup.assert_called_once()
+                command = setup.call_args.args[0]
+                self.assertIn('-Djava.util.prefs.PreferencesFactory=java.util.prefs.FileSystemPreferencesFactory', command)
+                self.assertTrue(any(value.startswith('-Djava.util.prefs.userRoot=') for value in command))
+                self.assertTrue(setup.call_args.kwargs['check'])
+            else:
+                setup.assert_not_called()
             retained = {path.name: path.read_text() for path in evidence.iterdir()}
             return error, output.getvalue(), retained
 
@@ -71,6 +80,11 @@ class GraphicalRunnerTest(unittest.TestCase):
         self.assertIsNone(error)
         self.assertEqual(retained['result.txt'], 'GRAPHICAL PLUGIN PASS\n')
         self.assertNotIn('launcher output (last', output)
+
+    def test_macos_does_not_use_the_linux_native_preferences_factory(self):
+        error, output, retained = self.run_fixture(result='GRAPHICAL PLUGIN PASS\n', platform='darwin')
+        self.assertIsNone(error)
+        self.assertEqual(retained['result.txt'], 'GRAPHICAL PLUGIN PASS\n')
 
 
 if __name__ == '__main__':

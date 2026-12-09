@@ -87,6 +87,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: graphical-validation-evidence
+          name: graphical-validation-evidence-${{ github.run_attempt }}
           path: evidence/runtime/
           retention-days: 14
