@@ -10,6 +10,27 @@ import tempfile
 import time
 import zipfile
 
+
+def capture_diagnostics(java_home, process, root):
+    java = java_home / 'bin/java'
+    if not java.is_file() or not os.environ.get('DISPLAY'):
+        return
+    try:
+        subprocess.run([str(java), str(Path(__file__).with_name('CaptureScreen.java')),
+                        str(root / 'screen.png')], timeout=15, check=False,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        processes = subprocess.run(['ps', '-eo', 'pid=,pgid=,comm='], capture_output=True,
+                                   text=True, timeout=5, check=True).stdout.splitlines()
+        with (root / 'thread-dump.txt').open('w') as output:
+            for line in processes:
+                pid, group, command = line.split(None, 2)
+                if int(group) == process.pid and command.endswith('/java'):
+                    subprocess.run([str(java_home / 'bin/jcmd'), pid, 'Thread.print'],
+                                   stdout=output, stderr=subprocess.STDOUT, timeout=15, check=False)
+    except (OSError, ValueError, subprocess.SubprocessError) as failure:
+        print('Could not collect all graphical diagnostics:', failure, flush=True)
+
+
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('distribution', type=Path)
 parser.add_argument('plugin', type=Path)
@@ -66,6 +87,8 @@ with (root / 'launch.log').open('w') as log:
             raise SystemExit('No graphical PASS within 120 seconds; see ' + str(root))
     finally:
         try:
+            if not passed:
+                capture_diagnostics(args.java_home, process, root)
             if not (passed and args.keep_open):
                 try:
                     os.killpg(process.pid, 15)
@@ -78,7 +101,7 @@ with (root / 'launch.log').open('w') as log:
             log.flush()
             if args.evidence_dir is not None:
                 args.evidence_dir.mkdir(parents=True, exist_ok=True)
-                for name in ('launch.log', 'result.txt'):
+                for name in ('launch.log', 'result.txt', 'screen.png', 'thread-dump.txt'):
                     if (root / name).exists():
                         shutil.copy2(root / name, args.evidence_dir / name)
             if not passed:
