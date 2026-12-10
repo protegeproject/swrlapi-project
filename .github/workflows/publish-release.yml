@@ -87,4 +87,5 @@ jobs:
             candidate/manifest.json
             candidate/central-upload-intent.json
             candidate/central-receipt.json
+            candidate/central-validation.json
             candidate/upload-response.json
