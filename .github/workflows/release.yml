@@ -52,10 +52,10 @@ jobs:
           java-version: '17'
           cache: maven
           cache-dependency-path: '**/pom.xml'
-          # OSSRH is a legacy secret name; these credentials are for Maven Central.
+          # Maven Central credentials are scoped to edu.stanford.swrl.
           server-id: central
-          server-username: OSSRH_USERNAME
-          server-password: OSSRH_TOKEN
+          server-username: MAVEN_CENTRAL_SWRL_TOKEN_USERNAME
+          server-password: MAVEN_CENTRAL_SWRL_TOKEN_PASSWORD
           gpg-private-key: ${{ github.event_name == 'push' && secrets.GPG_PRIVATE_KEY || '' }}
           gpg-passphrase: MAVEN_GPG_PASSPHRASE
       - name: Create a disposable key for non-publishing verification
@@ -152,10 +152,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          # OSSRH is a legacy secret name; these credentials are for Maven Central.
+          # Maven Central credentials are scoped to edu.stanford.swrl.
           server-id: central
-          server-username: OSSRH_USERNAME
-          server-password: OSSRH_TOKEN
+          server-username: MAVEN_CENTRAL_SWRL_TOKEN_USERNAME
+          server-password: MAVEN_CENTRAL_SWRL_TOKEN_PASSWORD
       - name: Create scoped organization bot token
         id: release-token
         uses: ./swrlapi-project/.github/actions/release-token
@@ -165,12 +165,12 @@ jobs:
       - name: Publish the verified files
         env:
           GH_TOKEN: ${{ steps.release-token.outputs.token }}
-          OSSRH_USERNAME: ${{ secrets.OSSRH_USERNAME }}
-          OSSRH_TOKEN: ${{ secrets.OSSRH_TOKEN }}
+          MAVEN_CENTRAL_SWRL_TOKEN_USERNAME: ${{ secrets.MAVEN_CENTRAL_SWRL_TOKEN_USERNAME }}
+          MAVEN_CENTRAL_SWRL_TOKEN_PASSWORD: ${{ secrets.MAVEN_CENTRAL_SWRL_TOKEN_PASSWORD }}
         shell: bash
         run: |
           set -euo pipefail
-          for credential in GH_TOKEN OSSRH_USERNAME OSSRH_TOKEN; do
+          for credential in GH_TOKEN MAVEN_CENTRAL_SWRL_TOKEN_USERNAME MAVEN_CENTRAL_SWRL_TOKEN_PASSWORD; do
             test -n "${!credential}" || { echo "Missing publishing credential: $credential"; exit 1; }
           done
           python3 swrlapi-project/release/automation.py publish "$RELEASE_VERSION" "$CANDIDATE_RUN_ID" --candidate "$GITHUB_WORKSPACE/candidate"

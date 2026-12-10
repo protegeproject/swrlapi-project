@@ -135,11 +135,13 @@ compatibility component sources to `master`.
 | --- | --- | --- |
 | `swrlapi-verification` | `protege-6` and `development` branches | None |
 | `swrlapi-signing` | `swrlapi-*` tags | `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE` |
-| `swrlapi-publishing` | `swrlapi-*` tags and `protege-6` and `development` branches for recovery | `OSSRH_USERNAME`, `OSSRH_TOKEN`, `PROTEGEPROJECT_BOT_APP_PRIVATE_KEY` |
+| `swrlapi-publishing` | `swrlapi-*` tags and `protege-6` and `development` branches for recovery | `MAVEN_CENTRAL_SWRL_TOKEN_USERNAME`, `MAVEN_CENTRAL_SWRL_TOKEN_PASSWORD`, `PROTEGEPROJECT_BOT_APP_PRIVATE_KEY` |
 
-Reuse the organization secrets `OSSRH_USERNAME` and `OSSRH_TOKEN`, with access
-enabled for `swrlapi-project`. OSSRH is a legacy name; these secrets hold
-Maven Central Portal credentials. The Maven server ID remains `central`.
+Use the organization secrets `MAVEN_CENTRAL_SWRL_TOKEN_USERNAME` and
+`MAVEN_CENTRAL_SWRL_TOKEN_PASSWORD`, with access enabled for `swrlapi-project`.
+These must hold Maven Central Portal token credentials authorized to publish
+under **`edu.stanford.swrl`**. Credentials used for other Protégé plugins may
+cover a different namespace. The Maven server ID remains `central`.
 
 Use the existing release signing key and a Central Portal token authorized for
 `edu.stanford.swrl`. For GitHub publication, the workflow uses the existing
