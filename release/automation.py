@@ -316,6 +316,18 @@ class Release:
     def draft(self):
         self.info = api(f'repos/{self.repo}/releases/tags/{self.tag}', missing=True)
         if self.info is None:
+            # GitHub's tag lookup excludes drafts; receipts live on the draft.
+            matches, page = [], 1
+            while True:
+                entries = api(f'repos/{self.repo}/releases?per_page=100&page={page}')
+                matches.extend(entry for entry in entries if entry['tag_name'] == self.tag)
+                if len(entries) < 100:
+                    break
+                page += 1
+            require(len(matches) <= 1, 'Multiple releases use this candidate tag; inspect saved receipts')
+            if matches:
+                self.info = matches[0]
+        if self.info is None:
             self.info = api(f'repos/{self.repo}/releases', {
                 'tag_name': self.tag, 'name': 'SWRLTab ' + self.manifest['version'], 'draft': True,
                 'body': (f"{configuration(self.manifest['target'])['name']} only. "
@@ -374,6 +386,10 @@ def deployment(release, deployment_id, portal, wait, pause):
         print('Central deployment:', identifier, status, flush=True)
         if status == 'PUBLISHED':
             return identifier
+        if status == 'FAILED':
+            details = {'deploymentId': identifier, 'deploymentState': status, 'errors': state.get('errors', {})}
+            dump(output / 'central-validation.json', details)
+            print('Central validation errors:', json.dumps(details['errors']), flush=True)
         require(status in {'PENDING', 'VALIDATING', 'VALIDATED', 'PUBLISHING'}, 'Central validation failed; inspect the Portal')
         if status == 'VALIDATED' and not requested:
             portal('publish', identifier)

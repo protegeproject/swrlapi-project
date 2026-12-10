@@ -228,14 +228,21 @@ class AutomationTest(unittest.TestCase):
         self.assertIn('central-receipt.json', self.release.assets)
 
     def test_failed_validation_is_not_published(self):
+        errors = {'edu.stanford.swrl:swrlapi:3.0.0': ['Validation explanation']}
         def portal(action, argument):
             self.calls.append((action, argument))
             if action == 'upload':
                 return self.identifier
-            return {'deploymentName': self.name, 'deploymentState': 'FAILED'}
+            return {'deploymentName': self.name, 'deploymentState': 'FAILED', 'errors': errors}
         with self.assertRaisesRegex(ValueError, 'validation failed'):
             automation.deployment(self.release, '', portal, 2, lambda _: None)
         self.assertNotIn('publish', [a for a, _ in self.calls])
+        self.assertEqual(json.loads((self.release.candidate / 'central-validation.json').read_text()),
+                         {'deploymentId': self.identifier, 'deploymentState': 'FAILED', 'errors': errors})
+        self.calls.clear()
+        with self.assertRaisesRegex(ValueError, 'validation failed'):
+            automation.deployment(self.release, '', portal, 2, lambda _: None)
+        self.assertNotIn('upload', [a for a, _ in self.calls])
 
     def test_conflicting_tag_stops_before_any_remote_write(self):
         info = {'id': 123, 'repository': {'full_name': automation.PROJECT},
@@ -271,6 +278,36 @@ class AutomationTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'Refusing to replace release asset'):
                 state.save(path)
             commands.assert_not_called()
+
+    def test_draft_hidden_from_tag_lookup_is_reused_with_its_receipt(self):
+        state = automation.Release(self.root, self.release.manifest)
+        draft = {'id': 42, 'tag_name': state.tag, 'draft': True, 'body': state.marker,
+                 'assets': [{'name': 'central-receipt.json', 'id': 99}]}
+        first = [{'tag_name': 'old-' + str(i)} for i in range(100)]
+        with patch.object(automation, 'api', side_effect=[None, first, [draft], draft]) as requests, \
+             patch.object(automation.subprocess, 'check_output', return_value=b'{"deploymentId":"saved"}'):
+            state.draft()
+            self.assertEqual(state.info['id'], 42)
+            self.assertEqual(json.loads(state.read('central-receipt.json')), {'deploymentId': 'saved'})
+        self.assertTrue(all(len(call.args) == 1 for call in requests.call_args_list),
+                        'Recovery must not create a second draft')
+        self.assertIn('page=2', requests.call_args_list[2].args[0])
+
+    def test_duplicate_drafts_are_rejected_before_creating_or_uploading(self):
+        state = automation.Release(self.root, self.release.manifest)
+        draft = {'id': 42, 'tag_name': state.tag, 'body': state.marker}
+        with patch.object(automation, 'api', side_effect=[None, [draft, dict(draft, id=43)]]) as requests:
+            with self.assertRaisesRegex(ValueError, 'Multiple releases'):
+                state.draft()
+        self.assertEqual(requests.call_count, 2)
+
+    def test_draft_for_other_candidate_is_rejected(self):
+        state = automation.Release(self.root, self.release.manifest)
+        draft = {'id': 42, 'tag_name': state.tag, 'body': 'Different candidate'}
+        with patch.object(automation, 'api', side_effect=[None, [draft]]) as requests:
+            with self.assertRaisesRegex(ValueError, 'different candidate'):
+                state.draft()
+        self.assertEqual(requests.call_count, 2)
 
     def test_all_source_bundles_are_checked_before_any_tag_is_pushed(self):
         info = {'id': 123, 'repository': {'full_name': automation.PROJECT},
