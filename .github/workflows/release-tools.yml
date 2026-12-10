@@ -35,12 +35,12 @@ jobs:
           GH_TOKEN: ${{ steps.release-token.outputs.token }}
           GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
           GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
-          OSSRH_USERNAME: ${{ secrets.OSSRH_USERNAME }}
-          OSSRH_TOKEN: ${{ secrets.OSSRH_TOKEN }}
+          MAVEN_CENTRAL_SWRL_TOKEN_USERNAME: ${{ secrets.MAVEN_CENTRAL_SWRL_TOKEN_USERNAME }}
+          MAVEN_CENTRAL_SWRL_TOKEN_PASSWORD: ${{ secrets.MAVEN_CENTRAL_SWRL_TOKEN_PASSWORD }}
         shell: bash
         run: |
           set -euo pipefail
-          for credential in GH_TOKEN GPG_PRIVATE_KEY GPG_PASSPHRASE OSSRH_USERNAME OSSRH_TOKEN; do
+          for credential in GH_TOKEN GPG_PRIVATE_KEY GPG_PASSPHRASE MAVEN_CENTRAL_SWRL_TOKEN_USERNAME MAVEN_CENTRAL_SWRL_TOKEN_PASSWORD; do
             test -n "${!credential}" || { echo "Missing publishing credential: $credential"; exit 1; }
           done
           python3 swrlapi-project/release/automation.py check-access
