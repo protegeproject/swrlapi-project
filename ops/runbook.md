@@ -25,7 +25,7 @@ test controls without changing the host or the user's preferences. Failure
 evidence includes launch logs, a screenshot and test-process thread dumps.
 
 The signing and publishing environments have been created with the branch/tag
-restrictions documented in [the release guide](../release/workflow.md#github-setup).
+restrictions documented in [the release guide](../release/workflow.md#repository-setup).
 Publication uses the existing organization bot App and shared signing/Central
 secrets. The protected-branch access check verifies the six-repository token
 scope and credential availability before a release is tagged. Actual signing
