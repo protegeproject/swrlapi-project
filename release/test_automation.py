@@ -279,6 +279,36 @@ class AutomationTest(unittest.TestCase):
                 state.save(path)
             commands.assert_not_called()
 
+    def test_draft_hidden_from_tag_lookup_is_reused_with_its_receipt(self):
+        state = automation.Release(self.root, self.release.manifest)
+        draft = {'id': 42, 'tag_name': state.tag, 'draft': True, 'body': state.marker,
+                 'assets': [{'name': 'central-receipt.json', 'id': 99}]}
+        first = [{'tag_name': 'old-' + str(i)} for i in range(100)]
+        with patch.object(automation, 'api', side_effect=[None, first, [draft], draft]) as requests, \
+             patch.object(automation.subprocess, 'check_output', return_value=b'{"deploymentId":"saved"}'):
+            state.draft()
+            self.assertEqual(state.info['id'], 42)
+            self.assertEqual(json.loads(state.read('central-receipt.json')), {'deploymentId': 'saved'})
+        self.assertTrue(all(len(call.args) == 1 for call in requests.call_args_list),
+                        'Recovery must not create a second draft')
+        self.assertIn('page=2', requests.call_args_list[2].args[0])
+
+    def test_duplicate_drafts_are_rejected_before_creating_or_uploading(self):
+        state = automation.Release(self.root, self.release.manifest)
+        draft = {'id': 42, 'tag_name': state.tag, 'body': state.marker}
+        with patch.object(automation, 'api', side_effect=[None, [draft, dict(draft, id=43)]]) as requests:
+            with self.assertRaisesRegex(ValueError, 'Multiple releases'):
+                state.draft()
+        self.assertEqual(requests.call_count, 2)
+
+    def test_draft_for_other_candidate_is_rejected(self):
+        state = automation.Release(self.root, self.release.manifest)
+        draft = {'id': 42, 'tag_name': state.tag, 'body': 'Different candidate'}
+        with patch.object(automation, 'api', side_effect=[None, [draft]]) as requests:
+            with self.assertRaisesRegex(ValueError, 'different candidate'):
+                state.draft()
+        self.assertEqual(requests.call_count, 2)
+
     def test_all_source_bundles_are_checked_before_any_tag_is_pushed(self):
         info = {'id': 123, 'repository': {'full_name': automation.PROJECT},
                 'path': '.github/workflows/release.yml', 'event': 'push',
