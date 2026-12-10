@@ -228,14 +228,21 @@ class AutomationTest(unittest.TestCase):
         self.assertIn('central-receipt.json', self.release.assets)
 
     def test_failed_validation_is_not_published(self):
+        errors = {'edu.stanford.swrl:swrlapi:3.0.0': ['Validation explanation']}
         def portal(action, argument):
             self.calls.append((action, argument))
             if action == 'upload':
                 return self.identifier
-            return {'deploymentName': self.name, 'deploymentState': 'FAILED'}
+            return {'deploymentName': self.name, 'deploymentState': 'FAILED', 'errors': errors}
         with self.assertRaisesRegex(ValueError, 'validation failed'):
             automation.deployment(self.release, '', portal, 2, lambda _: None)
         self.assertNotIn('publish', [a for a, _ in self.calls])
+        self.assertEqual(json.loads((self.release.candidate / 'central-validation.json').read_text()),
+                         {'deploymentId': self.identifier, 'deploymentState': 'FAILED', 'errors': errors})
+        self.calls.clear()
+        with self.assertRaisesRegex(ValueError, 'validation failed'):
+            automation.deployment(self.release, '', portal, 2, lambda _: None)
+        self.assertNotIn('upload', [a for a, _ in self.calls])
 
     def test_conflicting_tag_stops_before_any_remote_write(self):
         info = {'id': 123, 'repository': {'full_name': automation.PROJECT},

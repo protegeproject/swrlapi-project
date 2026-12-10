@@ -374,6 +374,10 @@ def deployment(release, deployment_id, portal, wait, pause):
         print('Central deployment:', identifier, status, flush=True)
         if status == 'PUBLISHED':
             return identifier
+        if status == 'FAILED':
+            details = {'deploymentId': identifier, 'deploymentState': status, 'errors': state.get('errors', {})}
+            dump(output / 'central-validation.json', details)
+            print('Central validation errors:', json.dumps(details['errors']), flush=True)
         require(status in {'PENDING', 'VALIDATING', 'VALIDATED', 'PUBLISHING'}, 'Central validation failed; inspect the Portal')
         if status == 'VALIDATED' and not requested:
             portal('publish', identifier)

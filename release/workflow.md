@@ -189,6 +189,9 @@ continue. Do not remove the upload-intent asset merely to bypass this guard.
 There is no cross-repository Git transaction: failure can leave some tags or
 draft releases in place. Resume the same candidate; never move those tags to
 different source commits or rebuild that version. Conflicting tags/assets or
-Central validation failures need investigation. Publication receipts are also
+Central validation failures need investigation. The publication log prints the
+validation errors, and the receipt artifact retains them in
+`central-validation.json`. Recovery reads the saved deployment rather than
+uploading the bundle again. Publication receipts are also
 retained as workflow artifacts for 90 days. If candidate artifacts expire,
 preserve the original bundle and source bundles for recovery.
