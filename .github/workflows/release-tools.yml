@@ -3,16 +3,48 @@ name: Release automation tests
 on:
   pull_request:
     branches: [protege-6, development]
-    paths: ['release/**', '.github/workflows/**', 'ops/experiments/**']
+    paths: ['release/**', '.github/**', 'ops/experiments/**']
   push:
     branches: [protege-6, development]
-    paths: ['release/**', '.github/workflows/**', 'ops/experiments/**']
+    paths: ['release/**', '.github/**', 'ops/experiments/**']
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  publishing-access:
+    name: Check organization bot release access
+    if: github.repository == 'protegeproject/swrlapi-project' && github.event_name == 'push' && github.ref == 'refs/heads/protege-6'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: swrlapi-publishing
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: swrlapi-project
+          persist-credentials: false
+      - name: Create scoped organization bot token
+        id: release-token
+        uses: ./swrlapi-project/.github/actions/release-token
+        with:
+          app-id: ${{ vars.PROTEGEPROJECT_BOT_APP_ID }}
+          private-key: ${{ secrets.PROTEGEPROJECT_BOT_APP_PRIVATE_KEY }}
+      - name: Check repository access and shared credential availability without publishing
+        env:
+          GH_TOKEN: ${{ steps.release-token.outputs.token }}
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          OSSRH_USERNAME: ${{ secrets.OSSRH_USERNAME }}
+          OSSRH_TOKEN: ${{ secrets.OSSRH_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for credential in GH_TOKEN GPG_PRIVATE_KEY GPG_PASSPHRASE OSSRH_USERNAME OSSRH_TOKEN; do
+            test -n "${!credential}" || { echo "Missing publishing credential: $credential"; exit 1; }
+          done
+          python3 swrlapi-project/release/automation.py check-access
+
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 10

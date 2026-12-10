@@ -135,17 +135,32 @@ compatibility component sources to `master`.
 | --- | --- | --- |
 | `swrlapi-verification` | `protege-6` and `development` branches | None |
 | `swrlapi-signing` | `swrlapi-*` tags | `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE` |
-| `swrlapi-publishing` | `swrlapi-*` tags and `protege-6` and `development` branches for recovery | `OSSRH_USERNAME`, `OSSRH_TOKEN`, `SWRLAPI_RELEASE_TOKEN` |
+| `swrlapi-publishing` | `swrlapi-*` tags and `protege-6` and `development` branches for recovery | `OSSRH_USERNAME`, `OSSRH_TOKEN`, `PROTEGEPROJECT_BOT_APP_PRIVATE_KEY` |
 
 Reuse the organization secrets `OSSRH_USERNAME` and `OSSRH_TOKEN`, with access
 enabled for `swrlapi-project`. OSSRH is a legacy name; these secrets hold
 Maven Central Portal credentials. The Maven server ID remains `central`.
 
 Use the existing release signing key and a Central Portal token authorized for
-`edu.stanford.swrl`. The GitHub release token needs **Contents: read and write**
-for `swrlapi-parent`, `swrlapi`, `swrlapi-drools-engine`, `swrltab-plugin`, and
-`swrltab`, plus **Actions: read** and **Contents: read** on `swrlapi-project`.
-The ordinary `GITHUB_TOKEN` cannot publish across the sibling repositories.
+`edu.stanford.swrl`. For GitHub publication, the workflow uses the existing
+organization bot App ID in `vars.PROTEGEPROJECT_BOT_APP_ID` and private key in
+`secrets.PROTEGEPROJECT_BOT_APP_PRIVATE_KEY`. The App must be installed on
+`swrlapi-project`, `swrlapi-parent`, `swrlapi`, `swrlapi-drools-engine`,
+`swrltab-plugin`, and `swrltab`.
+
+The shared token action requests a short-lived token restricted to those six
+repositories with **Contents: write** and **Actions: read**. It is revoked when
+the job finishes. Publication and recovery create their own fresh token; no
+separate personal access token or `SWRLAPI_RELEASE_TOKEN` secret is needed.
+The ordinary `GITHUB_TOKEN` remains read-only and cannot publish across the
+sibling repositories.
+
+After a protected `protege-6` push, the release-tool workflow checks the scoped
+bot's repository and coordinator-workflow access, plus the availability of the
+shared signing and Central credentials. This check reads metadata only; it does
+not push refs, create releases, sign artifacts or contact Central. It does not
+run on pull requests, and it does not print credential values. A successful
+check confirms access and configuration, not a completed publication.
 Environment review rules still apply if configured by the repository's release
 policy; no extra review step is imposed by the workflow itself.
 

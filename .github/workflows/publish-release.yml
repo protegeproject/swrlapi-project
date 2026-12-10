@@ -58,9 +58,15 @@ jobs:
           server-id: central
           server-username: OSSRH_USERNAME
           server-password: OSSRH_TOKEN
+      - name: Create scoped organization bot token
+        id: release-token
+        uses: ./swrlapi-project/.github/actions/release-token
+        with:
+          app-id: ${{ vars.PROTEGEPROJECT_BOT_APP_ID }}
+          private-key: ${{ secrets.PROTEGEPROJECT_BOT_APP_PRIVATE_KEY }}
       - name: Publish the verified candidate and retain resumable state
         env:
-          GH_TOKEN: ${{ secrets.SWRLAPI_RELEASE_TOKEN }}
+          GH_TOKEN: ${{ steps.release-token.outputs.token }}
           OSSRH_USERNAME: ${{ secrets.OSSRH_USERNAME }}
           OSSRH_TOKEN: ${{ secrets.OSSRH_TOKEN }}
         shell: bash
