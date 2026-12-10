@@ -8,6 +8,29 @@ workflows on unmodified Protégé 6 alpha-1. No host source or dependency upgrad
 required for those workflows. The internal OWLAPI streams migration preserves the
 public SWRLAPI API. These are development builds; public release is separate.
 
+## Hosted release verification (2026-12-09)
+
+[Hosted run 48437881355](https://github.com/protegeproject/swrlapi-project/actions/runs/48437881355)
+passed on coordinator `0d2b5583a86bd640d2ad59e041ae7114a291018f`, using the
+unchanged `3.0.0` source manifest. All **1,399 tests** passed with no failures,
+errors or skips; checker controls, five-artifact signed bundle verification,
+and packaged and graphical checks passed. The tested plugin bytes match the
+signed bundle. Candidate hashes and runtime proof were independently checked.
+This manual candidate is explicitly non-publishable; the publication validator
+rejects it, and the publication job was skipped.
+
+Hosted Linux graphical checks use an isolated Java preferences directory with
+startup update checks disabled. This prevents the update dialog obscuring the
+test controls without changing the host or the user's preferences. Failure
+evidence includes launch logs, a screenshot and test-process thread dumps.
+
+The signing and publishing environments have been created with the branch/tag
+restrictions documented in [the release guide](../release/workflow.md#github-setup).
+Publication uses the existing organization bot App and shared signing/Central
+secrets. The protected-branch access check verifies the six-repository token
+scope and credential availability before a release is tagged. Actual signing
+and publication remain gates in the coordinator tag workflow.
+
 ## Non-publishing release verification (2026-12-04)
 
 The current release tools were exercised through the manual `workflow_dispatch`

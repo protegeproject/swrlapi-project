@@ -1,0 +1,31 @@
+name: Scoped SWRL release token
+description: Create a short-lived organization bot token for the SWRL release repositories
+inputs:
+  app-id:
+    description: Organization bot GitHub App ID
+    required: true
+  private-key:
+    description: Organization bot GitHub App private key
+    required: true
+outputs:
+  token:
+    description: Short-lived token, revoked automatically when the job finishes
+    value: ${{ steps.app-token.outputs.token }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/create-github-app-token@v2
+      id: app-token
+      with:
+        app-id: ${{ inputs.app-id }}
+        private-key: ${{ inputs.private-key }}
+        owner: protegeproject
+        repositories: |
+          swrlapi-project
+          swrlapi-parent
+          swrlapi
+          swrlapi-drools-engine
+          swrltab-plugin
+          swrltab
+        permission-contents: write
+        permission-actions: read

@@ -29,6 +29,52 @@ class MemoryRelease:
         self.assets[path.name] = path.read_bytes()
 
 
+class BotAccessTest(unittest.TestCase):
+    def setUp(self):
+        self.names = {automation.OWNER + '/' + name for name in automation.CORE} | {automation.PROJECT}
+
+    def response(self, path, payload=None):
+        self.assertIsNone(payload, 'Access verification must not mutate GitHub resources')
+        if path.startswith('installation/repositories'):
+            return {'total_count': len(self.names),
+                    'repositories': [{'full_name': name} for name in self.names]}
+        if path.endswith('/actions/workflows/release.yml'):
+            return {'path': '.github/workflows/release.yml', 'state': 'active'}
+        return {'full_name': path.removeprefix('repos/'), 'archived': False}
+
+    def test_scoped_token_checks_all_component_repositories_and_workflow(self):
+        with patch.object(automation, 'api', side_effect=self.response) as requests:
+            automation.check_access()
+        self.assertEqual(requests.call_count, 7)
+
+    def test_missing_or_extra_repository_is_rejected(self):
+        for names in [self.names - {automation.OWNER + '/swrltab'}, self.names | {'protegeproject/unrelated'}]:
+            self.names = names
+            with patch.object(automation, 'api', side_effect=self.response):
+                with self.assertRaisesRegex(ValueError, 'exactly the six'):
+                    automation.check_access()
+            self.setUp()
+
+    def test_archived_component_is_rejected(self):
+        def archived(path):
+            result = self.response(path)
+            if path == 'repos/protegeproject/swrltab-plugin':
+                result['archived'] = True
+            return result
+        with patch.object(automation, 'api', side_effect=archived):
+            with self.assertRaisesRegex(ValueError, 'archived'):
+                automation.check_access()
+
+    def test_coordinator_actions_read_failure_is_not_ignored(self):
+        def denied(path):
+            if path.endswith('/actions/workflows/release.yml'):
+                raise ValueError('Actions access denied')
+            return self.response(path)
+        with patch.object(automation, 'api', side_effect=denied):
+            with self.assertRaisesRegex(ValueError, 'Actions access denied'):
+                automation.check_access()
+
+
 class AutomationTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()

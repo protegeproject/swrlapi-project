@@ -59,6 +59,22 @@ def dump(path, value):
     path.write_text(json.dumps(value, indent=2) + '\n')
 
 
+def check_access():
+    expected = {OWNER + '/' + name for name in CORE} | {PROJECT}
+    accessible = api('installation/repositories?per_page=100')
+    require(accessible.get('total_count') == len(expected)
+            and {repo['full_name'] for repo in accessible['repositories']} == expected,
+            'Organization bot token must be scoped to exactly the six SWRL repositories')
+    for name in CORE:
+        info = api(f'repos/{OWNER}/{name}')
+        require(info.get('full_name') == OWNER + '/' + name and info.get('archived') is False,
+                'Release repository is unavailable or archived: ' + name)
+    workflow = api(f'repos/{PROJECT}/actions/workflows/release.yml')
+    require(workflow.get('path') == '.github/workflows/release.yml' and workflow.get('state') == 'active',
+            'Organization bot cannot read the coordinator release workflow')
+    print('PASS: scoped organization bot can access all release repositories and coordinator workflow')
+
+
 def check_run(info, run_id):
     require(str(info['id']) == str(run_id) and info['repository']['full_name'] == PROJECT,
             'Candidate must come from this repository')
@@ -454,6 +470,7 @@ def main():
     p.add_argument('--ref', dest='refs', action='append', default=[], metavar='REPOSITORY=REF',
                    help='Select a commit, tag, or branch for one repository; repeat for other repositories')
     sub.add_parser('test-key')
+    sub.add_parser('check-access')
     p = sub.add_parser('seal'); p.add_argument('--workspace', type=Path, required=True); p.add_argument('--candidate', type=Path, required=True)
     p = sub.add_parser('evidence'); p.add_argument('--workspace', type=Path, required=True)
     p = sub.add_parser('check-run'); p.add_argument('run_id')
@@ -463,6 +480,7 @@ def main():
     elif args.action == 'manifest': write_source_manifest(SCRIPT.parent, args.version, args.branch,
                                                          parse_refs(args.refs), args.local_workspace, target=args.target)
     elif args.action == 'test-key': test_signing_key()
+    elif args.action == 'check-access': check_access()
     elif args.action == 'seal': seal(args.workspace.resolve(), args.candidate.resolve())
     elif args.action == 'evidence': retain_evidence(args.workspace.resolve())
     elif args.action == 'check-run':
