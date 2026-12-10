@@ -38,3 +38,55 @@ jobs:
           gh release download v1.7.12 --repo rhysd/actionlint --pattern actionlint_1.7.12_linux_amd64.tar.gz --dir "$RUNNER_TEMP/actionlint"
           tar -xzf "$RUNNER_TEMP/actionlint/actionlint_1.7.12_linux_amd64.tar.gz" -C "$RUNNER_TEMP/actionlint" actionlint
           "$RUNNER_TEMP/actionlint/actionlint" -shellcheck= .github/workflows/release.yml .github/workflows/publish-release.yml .github/workflows/release-tools.yml
+
+  graphical:
+    name: Packaged graphical verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: swrlapi-project
+          persist-credentials: false
+      - name: Check out the compatible component sources
+        shell: bash
+        run: |
+          for repo in swrlapi-parent swrlapi swrlapi-drools-engine swrltab-plugin swrltab swrlapi-example swrlapi-integration-tests; do
+            git clone --depth 1 --branch protege-6 "https://github.com/protegeproject/${repo}.git" "$repo"
+          done
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: '**/pom.xml'
+      - name: Build the plugin and graphical fixture
+        run: mvn -B -f swrlapi-project/pom.xml -Pfull -DskipTests package
+      - name: Download the unchanged host and isolated Felix launcher
+        run: |
+          mvn -B org.apache.maven.plugins:maven-dependency-plugin:3.6.1:copy -Dartifact=edu.stanford.protege:protege-desktop:6.0.0-alpha-1:zip:platform-independent -DoutputDirectory="$GITHUB_WORKSPACE/host"
+          mvn -B org.apache.maven.plugins:maven-dependency-plugin:3.6.1:copy -Dartifact=org.apache.felix:org.apache.felix.main:7.0.5 -DoutputDirectory="$GITHUB_WORKSPACE/host"
+          unzip -q host/protege-desktop-6.0.0-alpha-1-platform-independent.zip -d host
+          chmod +x host/Protege-6.0.0-alpha-1/*.sh
+      - name: Verify packaged rules, queries and graphical controls
+        shell: bash
+        run: |
+          set -euo pipefail
+          host="$GITHUB_WORKSPACE/host/Protege-6.0.0-alpha-1"
+          version="$(python3 -c 'import xml.etree.ElementTree as E; p=E.parse("swrltab-plugin/pom.xml"); n={"m":"http://maven.apache.org/POM/4.0.0"}; print(p.findtext("m:version",namespaces=n) or p.findtext("m:parent/m:version",namespaces=n))')"
+          plugin="$GITHUB_WORKSPACE/swrltab-plugin/target/swrltab-plugin-${version}.jar"
+          python3 swrlapi-project/ops/experiments/verify-host-bundles.py "$host"
+          python3 swrlapi-project/ops/experiments/build-contributor-fixture.py swrltab-plugin contributor.jar
+          java -cp host/org.apache.felix.main-7.0.5.jar swrlapi-project/ops/experiments/PluginSmoke.java \
+            "$host" "$plugin" "$GITHUB_WORKSPACE/smoke.ttl" "$GITHUB_WORKSPACE/contributor.jar"
+          python3 swrlapi-project/ops/experiments/build-contributor-fixture.py swrltab-plugin graphical.jar --graphical
+          xvfb-run --auto-servernum python3 swrlapi-project/ops/experiments/run-graphical-smoke.py \
+            "$host" "$plugin" "$GITHUB_WORKSPACE/graphical.jar" "$GITHUB_WORKSPACE/smoke.ttl" \
+            --java-home "$JAVA_HOME" --evidence-dir "$GITHUB_WORKSPACE/evidence/runtime"
+      - name: Retain graphical launch evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: graphical-validation-evidence-${{ github.run_attempt }}
+          path: evidence/runtime/
+          retention-days: 14

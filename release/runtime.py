@@ -78,7 +78,8 @@ def verify(root):
             for file in compiled.rglob('*.class'):
                 fixture.write(file, file.relative_to(compiled))
     command = [sys.executable, project / 'ops/experiments/run-graphical-smoke.py', distribution, artifact,
-               root / 'graphical.jar', ontology, '--java-home', java_home]
+               root / 'graphical.jar', ontology, '--java-home', java_home,
+               '--evidence-dir', root / 'evidence/runtime']
     if sys.platform.startswith('linux'):
         command = ['xvfb-run', '--auto-servernum'] + command
     run(*command)
